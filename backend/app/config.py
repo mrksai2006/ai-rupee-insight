@@ -17,15 +17,15 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 72
 
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
-    # Groq llama-3.3-70b-versatile free-tier limits (override if your tier differs)
+    # Groq openai/gpt-oss-120b free-tier limits (override if your tier differs)
     groq_rpm: int = 30
-    groq_tpm: int = 1000
-    groq_rpd: int = 12000
-    groq_tpd: int = 100000
+    groq_tpm: int = 8000
+    groq_rpd: int = 1000
+    groq_tpd: int = 200000
 
-    # Phase 2 LLM categorization guards (tuned for 1K TPM)
+    # Phase 2 LLM categorization guards (small batches, upload cap)
     groq_max_tokens_per_request: int = 350
     groq_max_txns_per_upload: int = 15
     groq_upload_time_budget_sec: int = 45

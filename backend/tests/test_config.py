@@ -24,3 +24,8 @@ def test_postgres_url_with_sslmode_unchanged():
 
 def test_sqlite_connect_args_allow_threading():
     assert _connect_args_for("sqlite:///./data/rupee_radar.db") == {"check_same_thread": False}
+
+
+def test_default_groq_model():
+    settings = Settings()
+    assert settings.groq_model == "openai/gpt-oss-120b"

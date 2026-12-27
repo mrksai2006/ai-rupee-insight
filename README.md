@@ -7,7 +7,7 @@ Turn messy Indian bank statements into a categorized spending dashboard, recurri
 ## Features
 
 - **Upload & parse** — HDFC CSV, ICICI CSV, generic CSV (`Date`, `Description`, `Debit`/`Credit`), and Excel (`.xlsx`). Bank detection is automatic.
-- **Clean & categorize** — UPI/NEFT/IMPS strings are normalized; transactions are categorized by rule + merchant dictionary, with a Groq LLM fallback (`llama-3.3-70b-versatile`) for unknown descriptions.
+- **Clean & categorize** — UPI/NEFT/IMPS strings are normalized; transactions are categorized by rule + merchant dictionary, with a Groq LLM fallback (`openai/gpt-oss-120b`) for unknown descriptions.
 - **Recurring detection** — finds monthly subscriptions, EMIs, rent, and SIPs with frequency, typical amount, and confidence.
 - **Dashboard** — income / spend / savings cards, category chart, monthly trend, transaction table with category override (totals refresh live).
 - **Insights** — template-based findings (largest category, biggest transaction, savings) plus optional LLM narrative insights.
@@ -24,7 +24,7 @@ Turn messy Indian bank statements into a categorized spending dashboard, recurri
 | --- | --- |
 | Backend | Python 3.12, FastAPI, SQLAlchemy, SQLite (local) / PostgreSQL (production) |
 | Parsing | pandas, openpyxl |
-| LLM | Groq (`llama-3.3-70b-versatile`) — optional; rules-only works without a key |
+| LLM | Groq (`openai/gpt-oss-120b`) — optional; rules-only works without a key |
 | Reports | Jinja2, WeasyPrint |
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS, Recharts |
 | Deploy | Docker Compose (local), Railway (API), Vercel (frontend) |
@@ -110,7 +110,7 @@ SQLite/Postgres ──► FastAPI ──► React dashboard + HTML/PDF report
 - **Amounts** are signed: debits negative, credits positive.
 - **Dates** are ISO 8601 (`YYYY-MM-DD`).
 - **Categories:** Food, Travel, Shopping, Bills, EMI, Subscriptions, Salary, Rent, Investments, Other.
-- **LLM guards** (`backend/app/services/llm_limits.py`): per-upload transaction cap, request token cap, and an upload time budget tuned for Groq's free tier (1K TPM). Without a key, categorization is rule-only.
+- **LLM guards** (`backend/app/services/llm_limits.py`): per-upload transaction cap, request token cap, and an upload time budget tuned for the Groq free tier. Without a key, categorization is rule-only.
 
 Design details: [architecture](docs/architecture.md) · [context](docs/context.md) · [edge cases](docs/edge-cases.md) · [implementation plan](docs/implementation-plan.md).
 

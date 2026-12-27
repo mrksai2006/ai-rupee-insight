@@ -1,4 +1,4 @@
-"""Groq rate limiter for llama-3.3-70b-versatile free-tier quotas."""
+"""Groq rate limiter for openai/gpt-oss-120b free-tier quotas."""
 
 from __future__ import annotations
 

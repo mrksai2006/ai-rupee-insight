@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 LLM_CONFIDENCE = 0.78
 VALID_CATEGORIES = {c.value for c in Category}
 
-# Compact system prompt to conserve the 1K TPM budget
+# Compact system prompt to keep requests small under the Groq free-tier TPM budget
 CATEGORIZATION_SYSTEM_PROMPT = (
     "Categorize Indian bank txns. JSON only: "
     '{"transactions":[{"id":"…","category":"Food","confidence":0.8}]} '
@@ -101,6 +101,10 @@ class GroqLLMService:
                 response_format={"type": "json_object"},
                 temperature=0.1,
                 max_tokens=120,
+                # gpt-oss-120b is a reasoning model: keep reasoning hidden/short so the
+                # 120-token budget goes to the JSON answer instead of being spent thinking.
+                reasoning_format="hidden",
+                reasoning_effort="low",
             )
             usage = response.usage
             if usage and usage.total_tokens:
