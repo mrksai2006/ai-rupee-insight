@@ -1,29 +1,43 @@
 # RupeeRadar
 
-AI-powered personal finance assistant that analyzes Indian bank statements and surfaces spending insights.
+Turn messy Indian bank statements into a categorized spending dashboard, recurring-payment list, and plain-language insights.
 
-## Stack
+![RupeeRadar spending dashboard](docs/screenshots/dashboard.png)
+
+## Features
+
+- **Upload & parse** — HDFC CSV, ICICI CSV, generic CSV (`Date`, `Description`, `Debit`/`Credit`), and Excel (`.xlsx`). Bank detection is automatic.
+- **Clean & categorize** — UPI/NEFT/IMPS strings are normalized; transactions are categorized by rule + merchant dictionary, with a Groq LLM fallback (`llama-3.3-70b-versatile`) for unknown descriptions.
+- **Recurring detection** — finds monthly subscriptions, EMIs, rent, and SIPs with frequency, typical amount, and confidence.
+- **Dashboard** — income / spend / savings cards, category chart, monthly trend, transaction table with category override (totals refresh live).
+- **Insights** — template-based findings (largest category, biggest transaction, savings) plus optional LLM narrative insights.
+- **Export** — shareable HTML report and PDF (WeasyPrint).
+- **Privacy** — uploads are parsed in memory and deleted; analysis data expires after 72 hours (configurable) and can be deleted on demand.
+
+| Recurring payments | Insights |
+| --- | --- |
+| ![Recurring payments](docs/screenshots/recurring.png) | ![Insights](docs/screenshots/insights.png) |
+
+## Tech stack
 
 | Layer | Technology |
-|-------|------------|
-| Backend | Python, FastAPI, SQLAlchemy, SQLite / PostgreSQL |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
-| LLM | [Groq](https://groq.com/) (`llama-3.3-70b-versatile`) |
-| Deploy | [Railway](https://railway.app/) (API) + [Vercel](https://vercel.com/) (frontend) |
+| --- | --- |
+| Backend | Python 3.12, FastAPI, SQLAlchemy, SQLite (local) / PostgreSQL (production) |
+| Parsing | pandas, openpyxl |
+| LLM | Groq (`llama-3.3-70b-versatile`) — optional; rules-only works without a key |
+| Reports | Jinja2, WeasyPrint |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Recharts |
+| Deploy | Docker Compose (local), Railway (API), Vercel (frontend) |
 
-## Quick Start
+## Setup and run
 
-### Prerequisites
-
-- Python 3.12+
-- Node.js 18+
-- Docker & Docker Compose (optional)
+Requires Python 3.12+ and Node.js 18+.
 
 ### 1. Environment
 
 ```bash
 cp .env.example .env
-# Optional: set GROQ_API_KEY for LLM categorization and narrative insights
+# optional: set GROQ_API_KEY for LLM categorization and narrative insights
 ```
 
 ### 2. Docker Compose (recommended)
@@ -32,8 +46,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
-- API: http://localhost:8000
 - Frontend: http://localhost:5173
+- API: http://localhost:8000
 - Health: http://localhost:8000/api/v1/health
 
 ### 3. Local development (without Docker)
@@ -43,13 +57,12 @@ docker compose up --build
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-mkdir -p data
 uvicorn app.main:app --reload --port 8000
 ```
 
-**Frontend:**
+**Frontend** (second terminal):
 
 ```bash
 cd frontend
@@ -59,107 +72,105 @@ npm run dev
 
 Set `VITE_API_URL=http://localhost:8000` in `frontend/.env.local` if the API is not on the default.
 
-## Supported Statement Formats
+### Try it with sample data
 
-| Format | Notes |
-|--------|-------|
-| HDFC CSV | Native export with `Narration`, `Withdrawal Amt.`, `Deposit Amt.` |
-| ICICI CSV | `Transaction Remarks`, `Withdrawal/Deposit Amount (INR)` |
-| Generic CSV | Auto-detects `Date`, `Description`, `Debit`/`Credit` columns |
-| Excel (.xlsx) | First sheet converted to CSV internally |
+Upload one of the fixtures from `backend/tests/fixtures/` (for example `hdfc_with_emi.csv`) on the home page. The generic starter format is in [`docs/sample-statement-template.csv`](docs/sample-statement-template.csv).
 
-Download a starter template: [docs/sample-statement-template.csv](docs/sample-statement-template.csv)
+### Tests
 
-## Features
-
-- Upload → parse → clean → categorize (rules + LLM fallback)
-- Recurring payment detection (subscriptions, EMIs)
-- Dashboard with category charts, monthly trends, insights
-- Category overrides with live metric refresh
-- PDF / HTML report export
-- Privacy: 72-hour TTL, delete endpoint, no persistent raw files
-
-## Project Structure
-
-```
-rupee-radar/
-├── backend/          # FastAPI API + processing pipeline
-├── frontend/         # React dashboard
-├── docs/             # Context, architecture, implementation plan
-└── docker-compose.yml
+```bash
+cd backend
+pytest
 ```
 
-## Conventions
+## How it works
 
-- **Amounts:** debits are negative, credits positive
-- **Dates:** ISO 8601 (`YYYY-MM-DD`)
-- **Categories:** Food, Travel, Shopping, Bills, EMI, Subscriptions, Salary, Rent, Investments, Other
+```
+Upload (CSV/XLSX)
+   │
+   ▼
+Parser registry ──► HDFC / ICICI / Generic / Excel parser
+   │
+   ▼
+Cleaner (normalize UPI/NEFT/IMPS, merchant extraction)
+   │
+   ▼
+Categorizer (regex rules → merchant dictionary → Groq LLM fallback)
+   │
+   ▼
+Recurring detector (monthly patterns, confidence)
+   │
+   ▼
+Metrics + Insights (templates, optional LLM narrative)
+   │
+   ▼
+SQLite/Postgres ──► FastAPI ──► React dashboard + HTML/PDF report
+```
 
-## Sample Data
+- **Amounts** are signed: debits negative, credits positive.
+- **Dates** are ISO 8601 (`YYYY-MM-DD`).
+- **Categories:** Food, Travel, Shopping, Bills, EMI, Subscriptions, Salary, Rent, Investments, Other.
+- **LLM guards** (`backend/app/services/llm_limits.py`): per-upload transaction cap, request token cap, and an upload time budget tuned for Groq's free tier (1K TPM). Without a key, categorization is rule-only.
 
-| Fixture | Description |
-|---------|-------------|
-| `backend/tests/fixtures/hdfc_messy.csv` | HDFC with messy UPI strings |
-| `backend/tests/fixtures/hdfc_with_emi.csv` | EMI + Netflix + rent |
-| `backend/tests/fixtures/icici_sample.csv` | ICICI bank format |
-| `backend/tests/fixtures/generic_columns.csv` | Generic column headers |
+Design details: [architecture](docs/architecture.md) · [context](docs/context.md) · [edge cases](docs/edge-cases.md) · [implementation plan](docs/implementation-plan.md).
+
+## Project structure
+
+```text
+ai-rupee-insight/
+├── backend/
+│   ├── app/
+│   │   ├── api/routes/        # health, upload, sessions (analytics, insights, recurring, report)
+│   │   ├── parsers/           # hdfc, icici, generic, excel, registry
+│   │   ├── pipeline/          # cleaner, categorizer, recurring, metrics, insights
+│   │   ├── services/          # pipeline orchestration, LLM, report, session lifecycle
+│   │   ├── models/            # SQLAlchemy models (session, transaction, recurring group, analysis)
+│   │   ├── schemas/           # Pydantic request/response models
+│   │   ├── templates/         # HTML report template
+│   │   └── data/merchants.json
+│   ├── tests/                 # 48 tests + HDFC/ICICI/generic CSV fixtures
+│   ├── Dockerfile, railway.toml, requirements.txt
+├── frontend/
+│   └── src/
+│       ├── pages/             # HomePage (upload), AnalysisPage (dashboard tabs)
+│       ├── components/        # FileUpload, SummaryCards, charts, tables, ReportExport
+│       └── api/client.ts
+├── docs/                      # architecture, context, edge cases, plan, screenshots
+├── docker-compose.yml
+└── .env.example
+```
+
+### API
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/health` | Service + LLM status |
+| `POST` | `/api/v1/upload` | Upload statement, run pipeline |
+| `GET` / `DELETE` | `/api/v1/sessions/{id}` | Session status / delete all data |
+| `GET` | `/api/v1/sessions/{id}/analytics` | Totals, top categories, monthly spend |
+| `GET` | `/api/v1/sessions/{id}/transactions` | Paginated cleaned transactions |
+| `PATCH` | `/api/v1/sessions/{id}/transactions/{txn_id}` | Override category, recompute analytics |
+| `GET` | `/api/v1/sessions/{id}/recurring` | Detected recurring groups |
+| `GET` | `/api/v1/sessions/{id}/insights` | Template + LLM insights |
+| `GET` | `/api/v1/sessions/{id}/report?format=html\|pdf` | Download report |
+
+## Environment variables
+
+See [`.env.example`](.env.example) for all keys. Main ones:
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `GROQ_API_KEY` | No | — | Enables LLM categorization + narrative insights |
+| `DATABASE_URL` | No | `sqlite:///./data/rupee_radar.db` | SQLite path or PostgreSQL URL |
+| `CORS_ORIGINS` | No | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed origins |
+| `SESSION_TTL_HOURS` | No | `72` | Auto-expire analysis data |
+| `MAX_UPLOAD_SIZE_MB` | No | `10` | Upload size cap |
 
 ## Deployment
 
-### Architecture
-
-```
-Vercel (React SPA)  ──VITE_API_URL──►  Railway (FastAPI)
-                                              │
-                                    Railway PostgreSQL
-```
-
-### Backend on Railway
-
-1. Create a new Railway project from this repo; set **Root Directory** = `backend/`
-2. Add the **PostgreSQL** plugin (recommended)
-3. Set environment variables:
-
-| Variable | Value |
-|----------|-------|
-| `DATABASE_URL` | From Railway Postgres plugin |
-| `CORS_ORIGINS` | `https://your-app.vercel.app` (+ preview URLs) |
-| `GROQ_API_KEY` | Your Groq API key (secret) |
-| `SESSION_TTL_HOURS` | `72` |
-| `MAX_UPLOAD_SIZE_MB` | `10` |
-
-4. Deploy; confirm `GET /api/v1/health` returns 200
-
-### Frontend on Vercel
-
-1. Import repo; set **Root Directory** = `frontend/`
-2. Framework: Vite; build: `npm run build`; output: `dist`
-3. Set `VITE_API_URL` to your Railway API URL (Production + Preview)
-4. `vercel.json` handles SPA routing for `/analysis/:id`
-
-After deploy, update Railway `CORS_ORIGINS` with your Vercel production URL.
-
-### Demo URLs
-
-| Service | URL |
-|---------|-----|
-| Frontend | _Set after Vercel deploy_ |
-| API | _Set after Railway deploy_ |
-
-## Documentation
-
-- [context.md](docs/context.md) — project overview
-- [architecture.md](docs/architecture.md) — system design
-- [implementation-plan.md](docs/implementation-plan.md) — phased build plan
-- [edge-cases.md](docs/edge-cases.md) — corner cases catalog
-
-## Phase Status
-
-- [x] **Phase 0** — Repo scaffold, health check, Groq config, sample fixture
-- [x] **Phase 1** — Upload, parse, categorize, dashboard MVP
-- [x] **Phase 2** — Groq categorization, recurring detection, charts, overrides
-- [x] **Phase 3** — Multi-format, export, privacy, Railway + Vercel deploy configs
+- **API on Railway:** create a project from this repo with root directory `backend/`, add the PostgreSQL plugin, set `DATABASE_URL`, `CORS_ORIGINS`, `GROQ_API_KEY` (and optionally `SESSION_TTL_HOURS`, `MAX_UPLOAD_SIZE_MB`). Health check: `/api/v1/health`.
+- **Frontend on Vercel:** root directory `frontend/`, framework Vite, build `npm run build`, output `dist`, set `VITE_API_URL` to the Railway URL. `frontend/vercel.json` handles SPA routing.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
