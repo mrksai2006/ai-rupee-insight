@@ -1,6 +1,8 @@
 from collections.abc import Generator
+from pathlib import Path
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -54,8 +56,18 @@ def _migrate_sqlite_schema() -> None:
                 conn.execute(text(ddl))
 
 
+def _ensure_sqlite_dir(database_url: str) -> None:
+    """Create the parent directory for a file-backed SQLite database on a fresh clone."""
+    if not database_url.startswith("sqlite"):
+        return
+    db_path = make_url(database_url).database
+    if db_path and db_path != ":memory:":
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+
+
 def init_db() -> None:
     import app.models  # noqa: F401
 
+    _ensure_sqlite_dir(settings.database_url)
     Base.metadata.create_all(bind=engine)
     _migrate_sqlite_schema()
