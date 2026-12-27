@@ -20,9 +20,9 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
 
     # Groq openai/gpt-oss-120b free-tier limits (override if your tier differs)
-    groq_rpm: int = 30
+    groq_rpm: int = 10
     groq_tpm: int = 8000
-    groq_rpd: int = 1000
+    groq_rpd: int = 100
     groq_tpd: int = 200000
 
     # Phase 2 LLM categorization guards (small batches, upload cap)

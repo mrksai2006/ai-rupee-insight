@@ -128,7 +128,7 @@ ai-rupee-insight/
 │   │   ├── schemas/           # Pydantic request/response models
 │   │   ├── templates/         # HTML report template
 │   │   └── data/merchants.json
-│   ├── tests/                 # 48 tests + HDFC/ICICI/generic CSV fixtures
+│   ├── tests/                 # 49 tests + HDFC/ICICI/generic CSV fixtures
 │   ├── Dockerfile, railway.toml, requirements.txt
 ├── frontend/
 │   └── src/

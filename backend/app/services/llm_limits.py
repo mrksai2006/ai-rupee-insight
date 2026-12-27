@@ -14,10 +14,10 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class GroqQuotaLimits:
-    requests_per_minute: int = 30
-    tokens_per_minute: int = 1000
-    requests_per_day: int = 12000
-    tokens_per_day: int = 100000
+    requests_per_minute: int = 10
+    tokens_per_minute: int = 8000
+    requests_per_day: int = 100
+    tokens_per_day: int = 200000
 
 
 class GroqRateLimiter:
