@@ -1,4 +1,4 @@
-# RupeeRadar
+# Ai Rupee Radar Insight
 
 Turn messy Indian bank statements into a categorized spending dashboard, recurring-payment list, and plain-language insights.
 
